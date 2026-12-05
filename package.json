@@ -10,9 +10,10 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@upstash/qstash": "^2.8.4"
+    "@google/genai": "^1.0.0", "@ticketplus/contracts": "github:jagankumarpatra/TicketPlus#v1.0.2", "@upstash/qstash": "^2.8.4", "ioredis": "^5.4.2", "jsonwebtoken": "^9.0.2", "razorpay": "^2.9.6", "zod": "^3.24.2"
   },
   "devDependencies": {
+    "@types/jsonwebtoken": "^9.0.9",
     "@types/node": "^22.13.10",
     "eslint": "^9.22.0",
     "typescript": "^5.8.2",

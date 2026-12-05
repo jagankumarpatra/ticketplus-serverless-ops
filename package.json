@@ -6,8 +6,11 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc --noEmit",
-    "lint": "eslint src test --max-warnings=0",
+    "lint": "eslint src test api --max-warnings=0",
     "test": "vitest run"
+  },
+  "dependencies": {
+    "@upstash/qstash": "^2.8.4"
   },
   "devDependencies": {
     "@types/node": "^22.13.10",

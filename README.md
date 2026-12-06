@@ -1,6 +1,6 @@
 # TicketPlus Serverless Operations
 
-The package and CI workflow are development scaffolds. Their checks validate the scaffold; the service functionality is still to be implemented.
+The CI workflow checks lint, types, tests, and the TypeScript build. Cloud-provider integration remains to be verified after deployment.
 
 ## Split-pay expiry and refunds
 
@@ -14,4 +14,6 @@ Vercel functions for Razorpay order creation/verification/webhooks, QStash sweep
 
 ## Environment
 
-`RAZORPAY_TEST_KEY_ID`, `RAZORPAY_TEST_KEY_SECRET`, `RAZORPAY_TEST_WEBHOOK_SECRET`, optional `RAZORPAY_LIVE_*`, `GEMINI_API_KEY`, `GEMINI_MODEL`, `QSTASH_TOKEN`, `QSTASH_CURRENT_SIGNING_KEY`, `QSTASH_NEXT_SIGNING_KEY`, `BOOKING_SERVICE_URL`, `INTERNAL_SERVICE_TOKEN`, `JWT_SECRET`
+`RAZORPAY_TEST_KEY_ID`, `RAZORPAY_TEST_KEY_SECRET`, `RAZORPAY_TEST_WEBHOOK_SECRET`, optional `RAZORPAY_LIVE_*`, `GEMINI_API_KEY`, `GEMINI_MODEL`, `QSTASH_CURRENT_SIGNING_KEY`, `QSTASH_NEXT_SIGNING_KEY`, `QSTASH_SWEEPER_URL`, `BOOKING_SERVICE_URL`, `INTERNAL_SERVICE_TOKEN`, `JWT_SECRET`, `REDIS_URL`.
+
+For Vercel, create a separate project, select Node.js 22, set `ENABLE_EXPERIMENTAL_COREPACK=1`, and configure the production environment variables above before deploying. The package manager is pinned in `package.json`. Deployments are triggered by the opt-in GitHub Actions workflow after CI. Disable separate Git auto-deploys to avoid bypassing CI. `GET /api/health` checks only that the function is running; it does not verify Razorpay, Gemini, Redis, QStash, or the booking service. After the endpoint is deployed, configure QStash to POST to the exact `QSTASH_SWEEPER_URL` with cron `*/5 * * * *` and both signing keys. Create only one schedule, then verify signed deliveries and test-mode refunds. Live credentials are optional and should remain unset until separately configured. See the [deployment guide](https://github.com/jagankumarpatra/ticketplus-web/blob/main/docs/deployment.md).

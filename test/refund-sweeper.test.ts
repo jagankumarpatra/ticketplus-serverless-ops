@@ -2,6 +2,17 @@ import { describe, expect, it, vi } from "vitest";
 import { sweepRefunds } from "../src/refund-sweeper.js";
 
 describe("refund sweeper", () => {
+  it("uses the exact partial amount from a cancellation without exceeding the payment", async () => {
+    let amount = 0;
+    const request = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+      const url = String(input);
+      if (url.endsWith("/internal/refunds/pending")) return Response.json({ refunds: [{ paymentId: "pay_partial", amountInr: 101, refundAmountPaise: 1010, mode: "test" }] });
+      if (url.includes("api.razorpay.com")) { amount = (JSON.parse(String(init?.body)) as { amount: number }).amount; return Response.json({ id: "rfnd_partial", status: "processed" }); }
+      return Response.json({ ok: true });
+    }) as typeof fetch;
+    expect(await sweepRefunds({ bookingUrl: "https://booking.test", internalToken: "token", testId: "id", testSecret: "secret" }, request)).toEqual({ processed: 1, failed: 0 });
+    expect(amount).toBe(1010);
+  });
   it("uses a stable idempotency key and records processed refunds", async () => {
     const calls: { url: string; init?: RequestInit }[] = [];
     const request = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {

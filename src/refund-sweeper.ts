@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 
-type Refund = { paymentId: string; amountInr: number; mode: "test" | "live" };
+type Refund = { paymentId: string; amountInr: number; refundAmountPaise?: number; mode: "test" | "live" };
 type Config = { bookingUrl: string; internalToken: string; testId: string; testSecret: string; liveId?: string; liveSecret?: string };
 
 /** Retry safely using a stable Razorpay idempotency key for every captured payment. */
@@ -18,11 +18,12 @@ export async function sweepRefunds(config: Config, request: typeof fetch = fetch
     const secret = refund.mode === "live" ? config.liveSecret : config.testSecret;
     try {
       if (!id || !secret) throw new Error(`Missing ${refund.mode} Razorpay credentials`);
-      if (!Number.isSafeInteger(refund.amountInr) || refund.amountInr <= 0 || !Number.isSafeInteger(refund.amountInr * 100)) throw new Error("Invalid refund amount");
+      const refundAmountPaise = refund.refundAmountPaise ?? refund.amountInr * 100;
+      if (!Number.isSafeInteger(refund.amountInr) || refund.amountInr <= 0 || !Number.isSafeInteger(refundAmountPaise) || refundAmountPaise <= 0 || refundAmountPaise > refund.amountInr * 100) throw new Error("Invalid refund amount");
       const key = `ticketplus_${createHash("sha256").update(refund.paymentId).digest("hex")}`;
       const result = await request(`https://api.razorpay.com/v1/payments/${encodeURIComponent(refund.paymentId)}/refund`, {
         method: "POST", headers: { "content-type": "application/json", authorization: `Basic ${Buffer.from(`${id}:${secret}`).toString("base64")}`,
-          "X-Refund-Idempotency": key }, body: JSON.stringify({ amount: refund.amountInr * 100 }),
+          "X-Refund-Idempotency": key }, body: JSON.stringify({ amount: refundAmountPaise }),
       });
       if (!result.ok) throw new Error(`Razorpay refund failed (${result.status})`);
       const data = await result.json() as { id?: string; status?: string };

@@ -65,6 +65,10 @@ export async function runConcierge(input: { userId: string; message: string; boo
     return { message: "I couldn't finish within the tool limit. Please try again.", toolsUsed };
   };
   try { return await Promise.race([work(), timeout]); }
-  catch { return { message: "The assistant is temporarily unavailable. Please try again or select seats manually.", toolsUsed }; }
+  catch (error) {
+    const status = typeof error === "object" && error !== null && "status" in error && typeof error.status === "number" ? error.status : undefined;
+    console.error("Concierge request failed", { timedOut: controller.signal.aborted, ...(status === undefined ? {} : { status }) });
+    return { message: "The assistant is temporarily unavailable. Please try again or select seats manually.", toolsUsed };
+  }
   finally { clearTimeout(timer); controller.abort(); }
 }

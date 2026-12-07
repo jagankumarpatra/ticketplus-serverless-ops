@@ -11,6 +11,16 @@ function scripted(args: Record<string, unknown>): ConciergeModel {
   } };
 }
 describe("concierge tool security", () => {
+  it("reports provider status without logging sensitive error details", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const model: ConciergeModel = { generate: async () => { throw Object.assign(new Error("secret provider data"), { status: 429 }); } };
+      const result = await runConcierge(input, model);
+      expect(result.message).toContain("temporarily unavailable");
+      expect(log).toHaveBeenCalledWith("Concierge request failed", { timedOut: false, status: 429 });
+      expect(JSON.stringify(log.mock.calls)).not.toContain("secret provider data");
+    } finally { log.mockRestore(); }
+  });
   it("rejects a model-supplied user identity without making a hold request", async () => {
     const request = vi.fn() as unknown as typeof fetch;
     const result = await runConcierge(input, scripted({ eventId, seatIds: [seatId], userId: "000000000000000000000000" }), request);

@@ -1,5 +1,7 @@
 # TicketPlus Serverless Operations
 
+**[Open the live TicketPlus app ↗](https://ticketplus-serverless-ops-fh7d.vercel.app/)**
+
 ### External integrations, isolated from the booking core
 
 Vercel functions handle Razorpay payment operations, signed scheduled sweeps and Gemini concierge requests. Booking remains the owner of booking state; this service uses its token-protected internal APIs and does not require MongoDB credentials.

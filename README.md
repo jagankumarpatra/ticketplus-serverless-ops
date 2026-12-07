@@ -1,19 +1,41 @@
 # TicketPlus Serverless Operations
 
-The CI workflow checks lint, types, tests, and the TypeScript build. Cloud-provider integration remains to be verified after deployment.
+### External integrations, isolated from the booking core
 
-## Split-pay expiry and refunds
+Vercel functions handle Razorpay payment operations, signed scheduled sweeps and Gemini concierge requests. Booking remains the owner of booking state; this service uses its token-protected internal APIs and does not require MongoDB credentials.
 
-The QStash-signed `POST /api/cron/sweeper` invokes the booking service sweep, then retries due Razorpay refunds with a stable per-payment idempotency key. Configure both QStash signing keys, `QSTASH_SWEEPER_URL` (the exact public endpoint URL), the booking URL and internal token, and the Razorpay test credentials. Configure live credentials before processing live refunds. Create a QStash schedule for the endpoint every five minutes after deployment. The worker marks a refund complete only after Razorpay reports it as processed.
+```mermaid
+flowchart LR
+    G[Gateway] --> O[Serverless functions]
+    O -->|trusted booking details / settlement| B[Booking service]
+    O -->|orders, verification, refunds| P[Razorpay]
+    O -->|concierge requests| AI[Gemini]
+    Q[QStash signed schedule] -->|sweep| O
+    O -->|processing lease| R[(Redis)]
+```
 
-Order creation, captured-payment verification, separate test/live webhook validation, and the Gemini concierge are implemented. `POST /api/payments/order` and `POST /api/payments/verify` require a Bearer JWT and `Idempotency-Key`; both use `REDIS_URL` for the short processing lease. Checkout amounts and modes come from booking-service, not the client. Each deployment must configure QStash, Redis, JWT/internal tokens, Gemini, and Razorpay credentials. Guest payments always use test mode. Live keys must include their matching webhook secret.
+| Flow | Responsibility |
+| --- | --- |
+| Checkout | Create orders from trusted booking amounts; verify captured payments before settlement. |
+| Webhooks | Validate provider webhook signatures for the configured payment mode. |
+| Expiry and refunds | Signed sweeper calls booking expiry, retries due refunds using stable per-payment idempotency keys and records completion after provider processing. |
+| AI | Concierge integration through Gemini. |
 
-The provider integrations require deployment and testing with real Razorpay and Gemini test credentials before use. Never commit `.env` files or use live credentials for demo guests.
+**Verification status:** Creating a test order has worked; a complete test payment and actual provider refund have not been verified. The deployed AI has returned an unavailable response. A health endpoint confirms only that the function responds, not that providers are working.
 
-Vercel functions for Razorpay order creation/verification/webhooks, QStash sweeps and refunds, and Gemini function-calling. This service must use booking-service's internal token-protected APIs and must not receive MongoDB credentials.
+## Configure and check
 
-## Environment
+Use the variables in `.env.example`: Razorpay test credentials and webhook secret, Gemini configuration, QStash signing keys and exact sweeper URL, booking URL, internal/JWT secrets and Redis URL. Keep live credentials unset unless intentionally configured. Do not commit secrets.
 
-`RAZORPAY_TEST_KEY_ID`, `RAZORPAY_TEST_KEY_SECRET`, `RAZORPAY_TEST_WEBHOOK_SECRET`, optional `RAZORPAY_LIVE_*`, `GEMINI_API_KEY`, `GEMINI_MODEL`, `QSTASH_CURRENT_SIGNING_KEY`, `QSTASH_NEXT_SIGNING_KEY`, `QSTASH_SWEEPER_URL`, `BOOKING_SERVICE_URL`, `INTERNAL_SERVICE_TOKEN`, `JWT_SECRET`, `REDIS_URL`.
+```bash
+pnpm install
+pnpm lint
+pnpm typecheck
+pnpm test
+pnpm build
+```
 
-For Vercel, create a separate project, select Node.js 22, set `ENABLE_EXPERIMENTAL_COREPACK=1`, and configure the production environment variables above before deploying. The package manager is pinned in `package.json`. Deployments are triggered by the opt-in GitHub Actions workflow after CI. Disable separate Git auto-deploys to avoid bypassing CI. `GET /api/health` checks only that the function is running; it does not verify Razorpay, Gemini, Redis, QStash, or the booking service. After the endpoint is deployed, configure QStash to POST to the exact `QSTASH_SWEEPER_URL` with cron `*/5 * * * *` and both signing keys. Create only one schedule, then verify signed deliveries and test-mode refunds. Live credentials are optional and should remain unset until separately configured. See the [deployment guide](https://github.com/jagankumarpatra/ticketplus-web/blob/main/docs/deployment.md).
+Use Node 22 and the pinned pnpm version. QStash should target the exact deployed sweeper URL on a five-minute schedule; verify signed deliveries and provider-side outcomes in the target environment.
+
+---
+[TicketPlus architecture & repositories](https://github.com/jagankumarpatra/TicketPlus) · [Master specification (PDF)](https://github.com/jagankumarpatra/TicketPlus/blob/main/docs/TicketPlus_Project1_Master_Specification_v4.pdf) · [Deployment guide](https://github.com/jagankumarpatra/ticketplus-web/blob/main/docs/deployment.md)
